@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<title>保险柜</title>
+<style>
+  :root{
+    --bg:#F7F6F2; --card:#FFFFFF; --field:#F4F3EF; --border:#E7E4DC;
+    --text:#28271F; --muted:#8C8879; --dim:#B6B2A4;
+    --accent:#6F9280; --accent-soft:#6F9280; --danger:#BE6A5C;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+    -webkit-tap-highlight-color:transparent;}
+  body{min-height:100vh;min-height:100dvh;}
+  input,textarea,button{font-family:inherit;}
+  .serif{font-family:Georgia,"Songti SC","Times New Roman",serif;}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;}
+  input,textarea{background:var(--field);border:1px solid transparent;border-radius:10px;
+    color:var(--text);padding:12px 14px;font-size:15px;outline:none;width:100%;}
+  input:focus,textarea:focus{border-color:var(--accent);background:#fff;}
+  input::placeholder,textarea::placeholder{color:var(--dim);}
+  button{border:none;background:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .btn-primary{width:100%;background:var(--accent);color:#fff;font-weight:600;
+    border-radius:10px;padding:13px;font-size:15px;letter-spacing:.2px;}
+  .btn-primary:disabled{background:var(--border);color:var(--dim);}
+  .btn-primary:active:not(:disabled){filter:brightness(.95);}
+  .icon-btn{padding:9px;border-radius:9px;color:var(--muted);display:inline-flex;
+    align-items:center;justify-content:center;}
+  .icon-btn:active{background:var(--field);}
+  .icon-btn.danger:active{background:rgba(190,106,92,.1);color:var(--danger);}
+  svg{display:block;}
+  .screen-center{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;}
+  .chip{flex-shrink:0;font-size:12.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--border);
+    color:var(--muted);white-space:nowrap;background:var(--card);}
+  .chip.active{background:var(--text);border-color:var(--text);color:#fff;}
+  .field-row{display:flex;align-items:center;justify-content:space-between;padding:9px 2px;
+    border-bottom:1px solid var(--field);}
+  .field-row:last-child{border-bottom:none;}
+  .overlay{position:fixed;inset:0;background:rgba(40,39,31,.35);backdrop-filter:blur(2px);
+    display:flex;align-items:flex-end;justify-content:center;z-index:30;}
+  @media(min-width:640px){.overlay{align-items:center;}}
+  .sheet{width:100%;max-width:440px;background:var(--card);
+    border-radius:20px 20px 0 0;max-height:90dvh;overflow-y:auto;}
+  @media(min-width:640px){.sheet{border-radius:18px;}}
+  .scroller{overflow-x:auto;scrollbar-width:none;}
+  .scroller::-webkit-scrollbar{display:none;}
+  .fab{position:fixed;bottom:24px;right:20px;width:54px;height:54px;border-radius:999px;
+    background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 24px rgba(111,146,128,.35);z-index:10;}
+  .type-toggle{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+    padding:10px;border-radius:10px;border:1px solid var(--border);color:var(--muted);font-size:13px;}
+  .type-toggle.active{background:var(--text);border-color:var(--text);color:#fff;}
+  .menu-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 2px;
+    font-size:15px;color:var(--text);}
+  .menu-item + .menu-item{border-top:1px solid var(--field);}
+  .menu-item svg{color:var(--muted);}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+
+/* ---------------- icons ---------------- */
+function icon(name, size=16, cls=""){
+  const s = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="${cls}"`;
+  const paths = {
+    lock: `<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`,
+    unlock: `<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.5-2.2"/>`,
+    key: `<circle cx="8" cy="15" r="4.2"/><path d="M11 12 20 3"/><path d="M16 7l3 3"/><path d="M13.3 9.7l3 3"/>`,
+    plus: `<path d="M12 5v14M5 12h14"/>`,
+    search: `<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>`,
+    eye: `<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>`,
+    eyeOff: `<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.2M6.6 6.7C4 8.4 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.3 3.9-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>`,
+    copy: `<rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
+    check: `<path d="M20 6 9 17l-5-5"/>`,
+    trash: `<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>`,
+    x: `<path d="M18 6 6 18M6 6l12 12"/>`,
+    note: `<path d="M4 4h13l3 3v13H4Z"/><path d="M17 4v4h4"/>`,
+    folder: `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>`,
+    upload: `<path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 21h16"/>`,
+    download: `<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/>`,
+    pencil: `<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>`,
+    alert: `<path d="M12 2 4 5v6c0 5 3.5 8.5 8 9 4.5-.5 8-4 8-9V5Z"/><path d="M12 8v4"/><path d="M12 16h.01"/>`,
+    more: `<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>`
+  };
+  return `<svg ${s}>${paths[name]||""}</svg>`;
+}
+
+/* ---------------- crypto helpers ---------------- */
+const enc = new TextEncoder(); const dec = new TextDecoder();
+function toB64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function fromB64(str){ return Uint8Array.from(atob(str), c=>c.charCodeAt(0)).buffer; }
+
+async function deriveKey(password, saltB64){
+  const salt = fromB64(saltB64);
+  const baseKey = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name:"PBKDF2", salt, iterations:210000, hash:"SHA-256" },
+    baseKey, { name:"AES-GCM", length:256 }, false, ["encrypt","decrypt"]
+  );
+}
+async function encryptData(key, data){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, enc.encode(JSON.stringify(data)));
+  return { iv: toB64(iv), ciphertext: toB64(ct) };
+}
+async function decryptData(key, payload){
+  const iv = fromB64(payload.iv);
+  const plain = await crypto.subtle.decrypt({name:"AES-GCM", iv}, key, fromB64(payload.ciphertext));
+  return JSON.parse(dec.decode(plain));
+}
+function uuid(){
+  return crypto.randomUUID ? crypto.randomUUID() :
+    "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
+      const r = Math.random()*16|0, v = c==="x"?r:(r&0x3|0x8); return v.toString(16);
+    });
+}
+
+/* ---------------- state ---------------- */
+let state = {
+  phase: "loading", authError: "", busy: false,
+  key: null, salt: null, entries: [], query: "",
+  activeCategory: "全部", storageWarning: false,
+};
+let revealed = new Set();
+let copiedFlag = {};
+
+const app = document.getElementById("app");
+
+async function persist(list, key){
+  const payload = await encryptData(key, list);
+  try{ localStorage.setItem("vault-data", JSON.stringify(payload)); }
+  catch(e){ state.storageWarning = true; }
+}
+
+async function boot(){
+  try{
+    const meta = localStorage.getItem("vault-meta");
+    if(meta){ state.salt = JSON.parse(meta).salt; state.phase = "locked"; }
+    else { state.phase = "setup"; }
+  }catch(e){ state.phase = "setup"; }
+  render();
+}
+
+async function handleSetup(password){
+  state.busy = true; state.authError = ""; render();
+  try{
+    const saltBuf = crypto.getRandomValues(new Uint8Array(16));
+    const saltB64 = toB64(saltBuf);
+    const key = await deriveKey(password, saltB64);
+    localStorage.setItem("vault-meta", JSON.stringify({ salt: saltB64, createdAt: Date.now() }));
+    await persist([], key);
+    state.salt = saltB64; state.key = key; state.entries = []; state.phase = "unlocked";
+  }catch(e){ state.authError = "初始化失败，请重试"; }
+  finally{ state.busy = false; render(); }
+}
+
+async function handleUnlock(password){
+  state.busy = true; state.authError = ""; render();
+  try{
+    const key = await deriveKey(password, state.salt);
+    const raw = localStorage.getItem("vault-data");
+    const list = raw ? await decryptData(key, JSON.parse(raw)) : [];
+    state.key = key; state.entries = list; state.phase = "unlocked";
+  }catch(e){ state.authError = "密码不对，再试一次"; }
+  finally{ state.busy = false; render(); }
+}
+
+async function saveEntry(entry){
+  const exists = state.entries.some(e => e.id === entry.id);
+  state.entries = exists ? state.entries.map(e => e.id === entry.id ? entry : e) : [entry, ...state.entries];
+  closeOverlay();
+  await persist(state.entries, state.key);
+  render();
+}
+async function deleteEntry(id){
+  state.entries = state.entries.filter(e => e.id !== id);
+  await persist(state.entries, state.key);
+  render();
+}
+async function importEntries(list, category){
+  state.entries = [...list, ...state.entries];
+  if(category) state.activeCategory = category;
+  closeOverlay();
+  await persist(state.entries, state.key);
+  render();
+}
+function closeOverlay(){ document.getElementById("overlay-root")?.remove(); }
+
+/* ---------------- render: gate ---------------- */
+function render(){
+  if(state.phase === "loading"){ app.innerHTML = ""; return; }
+  if(state.phase === "setup" || state.phase === "locked"){ renderGate(); return; }
+  renderMain();
+}
+
+function renderGate(){
+  const isSetup = state.phase === "setup";
+  app.innerHTML = `
+    <div class="screen-center">
+      <div style="width:100%;max-width:340px;">
+        <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:32px;">
+          <div style="width:56px;height:56px;border-radius:16px;background:var(--field);
+            display:flex;align-items:center;justify-content:center;color:var(--accent);margin-bottom:18px;">
+            ${icon(isSetup ? "key" : "lock", 22)}
+          </div>
+          <h1 class="serif" style="font-size:23px;margin:0;letter-spacing:-.2px;">${isSetup ? "设个密钥" : "保险柜"}</h1>
+          <p style="font-size:13px;color:var(--muted);margin-top:7px;text-align:center;line-height:1.6;">
+            ${isSetup ? "这把密钥只保存在你脑子里，忘记了谁也拿不出来。" : "输入密钥，打开你的记录。"}
+          </p>
+        </div>
+        <form id="gate-form" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="position:relative;">
+            <input id="gate-pw" type="password" placeholder="主密码" class="mono" autofocus style="padding-right:44px;" />
+            <button type="button" id="gate-toggle" class="icon-btn" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);color:var(--dim);">${icon("eye",16)}</button>
+          </div>
+          ${isSetup ? `<input id="gate-pw2" type="password" placeholder="再输入一遍" class="mono" />` : ``}
+          ${state.authError ? `<div style="display:flex;align-items:center;gap:8px;color:var(--danger);font-size:13px;padding:0 2px;">${icon("alert",14)}${state.authError}</div>` : ``}
+          <p id="gate-hint" style="font-size:12px;color:var(--dim);padding:0 2px;display:none;">至少 6 位</p>
+          <button type="submit" id="gate-submit" class="btn-primary" style="margin-top:4px;">${state.busy ? "…" : (isSetup ? "创建保险柜" : "解锁")}</button>
+        </form>
+        <p style="text-align:center;font-size:11px;color:var(--dim);margin-top:26px;line-height:1.7;">
+          数据只加密存在这台设备本地，不会传到任何服务器。<br/>建议定期导出备份。
+        </p>
+      </div>
+    </div>
+  `;
+  const pwInput = document.getElementById("gate-pw");
+  const pw2Input = document.getElementById("gate-pw2");
+  const submitBtn = document.getElementById("gate-submit");
+  const hint = document.getElementById("gate-hint");
+  const toggleBtn = document.getElementById("gate-toggle");
+
+  function updateSubmit(){
+    const pw = pwInput.value; let ok;
+    if(isSetup){
+      ok = pw.length >= 6 && pw === pw2Input.value;
+      hint.style.display = (pw.length > 0 && pw.length < 6) ? "block" : "none";
+    } else { ok = pw.length > 0; }
+    submitBtn.disabled = !ok || state.busy;
+  }
+  pwInput.addEventListener("input", updateSubmit);
+  if(pw2Input) pw2Input.addEventListener("input", updateSubmit);
+  toggleBtn.addEventListener("click", () => {
+    const t = pwInput.type === "password" ? "text" : "password";
+    pwInput.type = t; if(pw2Input) pw2Input.type = t;
+    toggleBtn.innerHTML = icon(t === "password" ? "eye" : "eyeOff", 16);
+  });
+  updateSubmit();
+  document.getElementById("gate-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if(submitBtn.disabled) return;
+    if(isSetup) handleSetup(pwInput.value); else handleUnlock(pwInput.value);
+  });
+}
+
+/* ---------------- main ---------------- */
+function getCategories(){ return [...new Set(state.entries.map(e => e.category).filter(Boolean))]; }
+function getFiltered(){
+  const q = state.query.trim().toLowerCase();
+  return state.entries.filter(e => {
+    if(state.activeCategory !== "全部" && (e.category || "未分类") !== state.activeCategory) return false;
+    if(!q) return true;
+    return (e.title||"").toLowerCase().includes(q) || (e.username||"").toLowerCase().includes(q) ||
+           (e.url||"").toLowerCase().includes(q) || (e.body||"").toLowerCase().includes(q);
+  });
+}
+
+function renderMain(){
+  app.innerHTML = `
+    <div style="min-height:100dvh;padding-bottom:96px;">
+      <div style="max-width:440px;margin:0 auto;padding:28px 18px 0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+          <h1 class="serif" style="font-size:21px;margin:0;letter-spacing:-.2px;">保险柜</h1>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;color:var(--dim);">${state.entries.length} 条</span>
+            <button id="btn-menu" class="icon-btn">${icon("more",17)}</button>
+          </div>
+        </div>
+
+        <div style="position:relative;margin-bottom:12px;">
+          <span style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--dim);">${icon("search",15)}</span>
+          <input id="search-input" placeholder="搜索" style="padding-left:38px;" value="${escapeAttr(state.query)}" />
+        </div>
+
+        <div id="category-bar"></div>
+        <div id="warning-slot"></div>
+        <div id="list-root"></div>
+      </div>
+    </div>
+    <button class="fab" id="fab-add">${icon("plus",22)}</button>
+    <input type="file" id="import-file-input" accept="application/json" style="display:none;" />
+  `;
+  renderCategoryBar(); renderWarning(); renderList();
+
+  document.getElementById("search-input").addEventListener("input", (e) => { state.query = e.target.value; renderList(); });
+  document.getElementById("fab-add").addEventListener("click", () => openEditor(null));
+  document.getElementById("btn-menu").addEventListener("click", openMenu);
+  document.getElementById("import-file-input").addEventListener("change", handleRestoreFile);
+}
+
+function openMenu(){
+  const root = document.createElement("div");
+  root.id = "overlay-root"; root.className = "overlay";
+  root.innerHTML = `
+    <div class="sheet">
+      <div style="padding:10px 20px 6px;display:flex;justify-content:center;">
+        <div style="width:36px;height:4px;border-radius:99px;background:var(--border);"></div>
+      </div>
+      <div style="padding:6px 20px 26px;">
+        <button class="menu-item" id="m-bulk">${icon("note",18)}批量导入文字</button>
+        <button class="menu-item" id="m-export">${icon("download",18)}导出备份</button>
+        <button class="menu-item" id="m-restore">${icon("upload",18)}恢复备份</button>
+      </div>
+    </div>`;
+  document.body.appendChild(root);
+  root.addEventListener("click", (e) => { if(e.target === root) closeOverlay(); });
+  document.getElementById("m-bulk").addEventListener("click", () => { closeOverlay(); openBulkImport(); });
+  document.getElementById("m-export").addEventListener("click", () => { closeOverlay(); exportBackup(); });
+  document.getElementById("m-restore").addEventListener("click", () => {
+    closeOverlay();
+    document.getElementById("import-file-input").click();
+  });
+}
+
+function renderWarning(){
+  const slot = document.getElementById("warning-slot");
+  if(!slot) return;
+  slot.innerHTML = state.storageWarning ? `
+    <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--danger);background:rgba(190,106,92,.08);border:1px solid rgba(190,106,92,.2);border-radius:10px;padding:9px 12px;margin-bottom:14px;">
+      ${icon("alert",13)}保存本地存储时出了点问题，建议导出备份。
+    </div>` : ``;
+}
+
+function renderCategoryBar(){
+  const bar = document.getElementById("category-bar");
+  if(!bar) return;
+  const categories = getCategories();
+  if(categories.length === 0){ bar.innerHTML = ""; return; }
+  const hasUncat = state.entries.some(e => !e.category);
+  const chips = ["全部", ...categories, ...(hasUncat ? ["未分类"] : [])];
+  bar.innerHTML = `<div class="scroller" style="display:flex;gap:6px;margin:0 -18px 18px;padding:0 18px 2px;">
+    ${chips.map(c => `<button class="chip ${state.activeCategory===c?"active":""}" data-cat="${escapeAttr(c)}">${escapeHtml(c)}</button>`).join("")}
+  </div>`;
+  bar.querySelectorAll("[data-cat]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.activeCategory = btn.getAttribute("data-cat");
+      renderCategoryBar(); renderList();
+    });
+  });
+}
+
+function renderList(){
+  const root = document.getElementById("list-root");
+  if(!root) return;
+  const filtered = getFiltered();
+  if(filtered.length === 0){
+    root.innerHTML = `<div style="text-align:center;padding-top:60px;">
+      <p style="color:var(--dim);font-size:13.5px;">${state.entries.length===0 ? "还没有记录，点右下角加一条" : "没找到匹配的"}</p>
+    </div>`;
+    return;
+  }
+  root.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">${filtered.map(renderCard).join("")}</div>`;
+  filtered.forEach(entry => {
+    const cardEl = root.querySelector(`[data-id="${cssEscape(entry.id)}"]`);
+    if(!cardEl) return;
+    cardEl.querySelector(".act-edit")?.addEventListener("click", () => openEditor(entry));
+    cardEl.querySelector(".act-del")?.addEventListener("click", () => { if(confirm(`删除「${entry.title}」？`)) deleteEntry(entry.id); });
+    cardEl.querySelector(".act-showpw")?.addEventListener("click", () => {
+      if(revealed.has(entry.id)) revealed.delete(entry.id); else revealed.add(entry.id);
+      renderList();
+    });
+    cardEl.querySelector(".act-copy-user")?.addEventListener("click", () => doCopy(entry.username, entry.id, "user"));
+    cardEl.querySelector(".act-copy-pw")?.addEventListener("click", () => doCopy(entry.password, entry.id, "pw"));
+  });
+}
+
+function doCopy(text, id, field){
+  if(!text) return;
+  navigator.clipboard?.writeText(text).then(() => {
+    copiedFlag[id+field] = true; renderList();
+    setTimeout(() => { copiedFlag[id+field] = false; renderList(); }, 1400);
+  }).catch(()=>{});
+}
+
+function renderCard(entry){
+  const isAccount = entry.type === "account";
+  const showPw = revealed.has(entry.id);
+  const maskLen = Math.max((entry.password||"").length, 8);
+  return `
+  <div class="card" style="padding:15px 16px;" data-id="${escapeAttr(entry.id)}">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <h3 style="margin:0;font-size:15px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(entry.title)}</h3>
+        ${entry.category ? `<span style="flex-shrink:0;font-size:10.5px;color:var(--accent);background:rgba(111,146,128,.1);border-radius:5px;padding:2px 6px;">${escapeHtml(entry.category)}</span>` : ``}
+      </div>
+      <div style="display:flex;gap:0;flex-shrink:0;">
+        <button class="icon-btn act-edit">${icon("pencil",14)}</button>
+        <button class="icon-btn danger act-del">${icon("trash",14)}</button>
+      </div>
+    </div>
+    ${isAccount ? `
+      <div style="margin-top:6px;">
+        ${entry.username ? `
+          <div class="field-row">
+            <span class="mono" style="font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(entry.username)}</span>
+            <button class="icon-btn act-copy-user" style="color:${copiedFlag[entry.id+"user"]?"var(--accent)":"var(--dim)"};padding:3px;">${icon(copiedFlag[entry.id+"user"]?"check":"copy",13)}</button>
+          </div>` : ``}
+        ${entry.password ? `
+          <div class="field-row">
+            <span class="mono" style="font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${showPw ? escapeHtml(entry.password) : "•".repeat(maskLen)}</span>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="icon-btn act-showpw" style="color:var(--dim);padding:3px;">${icon(showPw?"eyeOff":"eye",13)}</button>
+              <button class="icon-btn act-copy-pw" style="color:${copiedFlag[entry.id+"pw"]?"var(--accent)":"var(--dim)"};padding:3px;">${icon(copiedFlag[entry.id+"pw"]?"check":"copy",13)}</button>
+            </div>
+          </div>` : ``}
+        ${entry.url ? `<p style="font-size:12px;color:var(--dim);margin:6px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(entry.url)}</p>` : ``}
+        ${entry.body ? `<p style="font-size:12.5px;color:var(--muted);margin:6px 2px 0;line-height:1.6;white-space:pre-wrap;">${escapeHtml(entry.body)}</p>` : ``}
+      </div>
+    ` : `
+      <p style="margin-top:8px;font-size:13.5px;color:var(--muted);line-height:1.6;white-space:pre-wrap;">${escapeHtml(entry.body||"")}</p>
+    `}
+  </div>`;
+}
+
+/* ---------------- entry editor ---------------- */
+function openEditor(initial){
+  const categories = getCategories();
+  const type0 = initial?.type || "account";
+  const defaultCategory = (state.activeCategory !== "全部" && state.activeCategory !== "未分类") ? state.activeCategory : "";
+  const root = document.createElement("div");
+  root.id = "overlay-root"; root.className = "overlay";
+  root.innerHTML = `
+    <div class="sheet">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px 10px;">
+        <h2 class="serif" style="margin:0;font-size:17px;">${initial ? "编辑" : "新建"}</h2>
+        <button class="icon-btn" id="ed-close">${icon("x",18)}</button>
+      </div>
+      <div style="display:flex;gap:8px;padding:0 20px 14px;">
+        <button type="button" class="type-toggle ${type0==="account"?"active":""}" data-type="account">${icon("key",14)}账户密码</button>
+        <button type="button" class="type-toggle ${type0==="note"?"active":""}" data-type="note">${icon("note",14)}普通笔记</button>
+      </div>
+      <div style="padding:0 20px 26px;display:flex;flex-direction:column;gap:10px;">
+        <input id="ed-title" placeholder="${type0==="account"?"名称，比如「淘宝」":"标题"}" value="${escapeAttr(initial?.title||"")}" />
+        <input id="ed-category" list="ed-cat-list" placeholder="分类（选填）" value="${escapeAttr(initial?.category || defaultCategory)}" />
+        <datalist id="ed-cat-list">${categories.map(c=>`<option value="${escapeAttr(c)}">`).join("")}</datalist>
+        <div id="ed-account-fields" style="display:${type0==="account"?"flex":"none"};flex-direction:column;gap:10px;">
+          <input id="ed-username" class="mono" placeholder="用户名 / 邮箱 / 手机号" value="${escapeAttr(initial?.username||"")}" />
+          <div style="position:relative;">
+            <input id="ed-password" class="mono" type="password" placeholder="密码" style="padding-right:40px;" value="${escapeAttr(initial?.password||"")}" />
+            <button type="button" id="ed-pw-toggle" class="icon-btn" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);color:var(--dim);">${icon("eye",15)}</button>
+          </div>
+          <input id="ed-url" placeholder="网址（选填）" value="${escapeAttr(initial?.url||"")}" />
+          <textarea id="ed-body-account" rows="2" placeholder="备注（选填）" style="resize:none;">${escapeHtml(initial?.body||"")}</textarea>
+        </div>
+        <div id="ed-note-field" style="display:${type0==="note"?"block":"none"};">
+          <textarea id="ed-body-note" rows="7" placeholder="写点什么…" style="resize:none;">${escapeHtml(initial?.body||"")}</textarea>
+        </div>
+        <button id="ed-save" class="btn-primary" style="margin-top:4px;">保存</button>
+      </div>
+    </div>`;
+  document.body.appendChild(root);
+
+  let currentType = type0;
+  root.querySelectorAll(".type-toggle").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentType = btn.getAttribute("data-type");
+      root.querySelectorAll(".type-toggle").forEach(b => b.classList.toggle("active", b===btn));
+      document.getElementById("ed-account-fields").style.display = currentType==="account" ? "flex" : "none";
+      document.getElementById("ed-note-field").style.display = currentType==="note" ? "block" : "none";
+      document.getElementById("ed-title").placeholder = currentType==="account" ? "名称，比如「淘宝」" : "标题";
+    });
+  });
+  const pwInput = document.getElementById("ed-password");
+  document.getElementById("ed-pw-toggle").addEventListener("click", (e) => {
+    pwInput.type = pwInput.type === "password" ? "text" : "password";
+    e.currentTarget.innerHTML = icon(pwInput.type==="password" ? "eye" : "eyeOff", 15);
+  });
+  root.querySelector("#ed-close").addEventListener("click", closeOverlay);
+  root.addEventListener("click", (e) => { if(e.target === root) closeOverlay(); });
+  document.getElementById("ed-save").addEventListener("click", () => {
+    const title = document.getElementById("ed-title").value.trim();
+    if(!title) return;
+    saveEntry({
+      id: initial?.id || uuid(), type: currentType, title,
+      category: document.getElementById("ed-category").value.trim(),
+      username: currentType==="account" ? document.getElementById("ed-username").value : "",
+      password: currentType==="account" ? document.getElementById("ed-password").value : "",
+      url: currentType==="account" ? document.getElementById("ed-url").value : "",
+      body: currentType==="account" ? document.getElementById("ed-body-account").value : document.getElementById("ed-body-note").value,
+      updatedAt: Date.now(),
+    });
+  });
+}
+
+/* ---------------- bulk import ---------------- */
+function parseBulkText(text){
+  const blocks = text.split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean);
+  return blocks.map(block => {
+    const lines = block.split("\n").map(l=>l.trim()).filter(Boolean);
+    const title = lines[0] || "未命名";
+    const rest = lines.slice(1);
+    let username="", password="", body="";
+    if(rest.length===1){ password = rest[0]; }
+    else if(rest.length===2){ username = rest[0]; password = rest[1]; }
+    else if(rest.length>=3){ username = rest[0]; password = rest[1]; body = rest.slice(2).join("\n"); }
+    return { title, username, password, body };
+  });
+}
+
+function openBulkImport(){
+  const categories = getCategories();
+  const root = document.createElement("div");
+  root.id = "overlay-root"; root.className = "overlay";
+  root.innerHTML = `
+    <div class="sheet">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px 10px;">
+        <h2 class="serif" style="margin:0;font-size:17px;">批量导入</h2>
+        <button class="icon-btn" id="bi-close">${icon("x",18)}</button>
+      </div>
+      <div style="padding:0 20px 8px;">
+        <p style="font-size:12.5px;color:var(--muted);line-height:1.7;margin:0 0 12px;">
+          整段复制粘贴过来，每条记录之间空一行，第一行是名称，下面 1～3 行依次当作用户名、密码、备注。
+        </p>
+        <textarea id="bi-text" rows="8" class="mono" style="font-size:13.5px;resize:none;" placeholder="Ebay
+邮箱
+密码
+
+谷歌邮箱
+密码"></textarea>
+      </div>
+      <div style="padding:12px 20px 0;">
+        <input id="bi-category" list="bi-cat-list" placeholder="全部归到哪个分类？（选填）" />
+        <datalist id="bi-cat-list">${categories.map(c=>`<option value="${escapeAttr(c)}">`).join("")}</datalist>
+      </div>
+      <div id="bi-preview" style="padding:12px 20px 0;"></div>
+      <div style="padding:16px 20px 26px;">
+        <button id="bi-import" class="btn-primary" disabled>先粘贴内容</button>
+      </div>
+    </div>`;
+  document.body.appendChild(root);
+  root.querySelector("#bi-close").addEventListener("click", closeOverlay);
+  root.addEventListener("click", (e) => { if(e.target === root) closeOverlay(); });
+
+  const textarea = document.getElementById("bi-text");
+  const preview = document.getElementById("bi-preview");
+  const importBtn = document.getElementById("bi-import");
+  let parsed = [];
+
+  textarea.addEventListener("input", () => {
+    parsed = textarea.value.trim() ? parseBulkText(textarea.value) : [];
+    if(parsed.length > 0){
+      preview.innerHTML = `
+        <p style="font-size:12px;color:var(--dim);margin:0 0 8px;">识别到 ${parsed.length} 条：</p>
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:150px;overflow-y:auto;">
+          ${parsed.map(p => `<div style="font-size:12.5px;color:var(--muted);background:var(--field);border-radius:8px;padding:7px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            <span style="color:var(--text);">${escapeHtml(p.title)}</span>${p.username?` · ${escapeHtml(p.username)}`:""}${p.password?" · ••••":""}
+          </div>`).join("")}
+        </div>`;
+      importBtn.disabled = false; importBtn.textContent = `导入这 ${parsed.length} 条`;
+    } else {
+      preview.innerHTML = ""; importBtn.disabled = true; importBtn.textContent = "先粘贴内容";
+    }
+  });
+
+  importBtn.addEventListener("click", () => {
+    if(parsed.length === 0) return;
+    const category = document.getElementById("bi-category").value.trim();
+    const list = parsed.map(p => ({
+      id: uuid(), type: "account", title: p.title, category,
+      username: p.username, password: p.password, url: "", body: p.body, updatedAt: Date.now(),
+    }));
+    importEntries(list, category);
+  });
+}
+
+/* ---------------- backup ---------------- */
+function exportBackup(){
+  const meta = localStorage.getItem("vault-meta");
+  const data = localStorage.getItem("vault-data");
+  if(!meta || !data){ alert("还没有数据可以导出"); return; }
+  const blob = new Blob([JSON.stringify({ meta: JSON.parse(meta), data: JSON.parse(data) }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+  a.href = url; a.download = `vault-backup-${stamp}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function handleRestoreFile(e){
+  const file = e.target.files[0];
+  e.target.value = "";
+  if(!file) return;
+  if(!confirm("恢复备份会覆盖当前设备上的数据，确定继续吗？")) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(reader.result);
+      if(!parsed.meta?.salt || !parsed.data?.iv || !parsed.data?.ciphertext) throw new Error("bad format");
+      localStorage.setItem("vault-meta", JSON.stringify(parsed.meta));
+      localStorage.setItem("vault-data", JSON.stringify(parsed.data));
+      state = { phase:"locked", authError:"", busy:false, key:null, salt: parsed.meta.salt, entries:[], query:"", activeCategory:"全部", storageWarning:false };
+      revealed = new Set(); copiedFlag = {};
+      render();
+    }catch(err){ alert("这个备份文件格式不对，恢复失败了"); }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------------- utils ---------------- */
+function escapeHtml(str){
+  return String(str||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function escapeAttr(str){ return escapeHtml(str); }
+function cssEscape(str){ return String(str).replace(/[^a-zA-Z0-9_-]/g, "\\$&"); }
+
+boot();
+</script>
+</body>
+</html>
